@@ -1,0 +1,10 @@
+Answer key - open this AFTER testing the images in the app
+
+mri_1.jpg  ->  Glioma        (coronal view)
+mri_2.jpg  ->  Meningioma    (sagittal view)
+mri_3.jpg  ->  No Tumor      (coronal view)
+mri_4.jpg  ->  Pituitary     (sagittal view)
+mri_5.jpg  ->  Meningioma    (coronal view)
+
+All 5 images come from the BRISC 2025 official TEST set.
+The model never saw them during training.
