@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Dataset (downloaded from Kaggle, too big for GitHub)
+data/
+dataset/
+*.zip
