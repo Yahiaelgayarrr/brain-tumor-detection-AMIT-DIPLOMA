@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brain Tumor Detection from MRI · AMIT Graduation Project</title>
+<style>
+  :root { --bg:#0f1420; --card:#171e2e; --line:#26304a; --text:#e8ecf4; --muted:#9aa5bd; --accent:#4f8cff; --good:#34c38f; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 28px; margin: 0 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 24px; line-height: 1.5; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .card h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 14px; }
+  #drop { border: 2px dashed var(--line); border-radius: 12px; min-height: 300px; display:flex; align-items:center; justify-content:center;
+          text-align:center; cursor:pointer; overflow:hidden; position:relative; transition: border-color .15s; }
+  #drop.over, #drop:hover { border-color: var(--accent); }
+  #drop img { max-width:100%; max-height: 380px; display:block; }
+  #drop .hint { color: var(--muted); padding: 20px; line-height:1.6; }
+  input[type=file] { display:none; }
+  .samples { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
+  .samples button { flex:1; min-width: 70px; background:#0c111b; border:1px solid var(--line); border-radius:10px; padding:6px; cursor:pointer; color:var(--muted); font-size:12px; }
+  .samples button:hover { border-color: var(--accent); color: var(--text); }
+  .samples img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:6px; display:block; margin-bottom:4px; }
+  #result .top { font-size: 26px; font-weight: 700; margin: 4px 0 2px; }
+  #result .conf { color: var(--muted); margin-bottom: 18px; }
+  .row { margin: 12px 0; }
+  .row .lbl { display:flex; justify-content:space-between; font-size: 14px; margin-bottom: 5px; }
+  .bar { height: 10px; background:#0c111b; border-radius: 6px; overflow:hidden; }
+  .bar > div { height:100%; width:0; background: var(--accent); border-radius: 6px; transition: width .4s ease; }
+  .row.best .bar > div { background: var(--good); }
+  .status { color: var(--muted); font-size: 14px; }
+  .stats { display:grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 20px; }
+  .stat { background: var(--card); border:1px solid var(--line); border-radius: 12px; padding: 12px; text-align:center; }
+  .stat b { display:block; font-size: 20px; }
+  .stat span { color: var(--muted); font-size: 12px; }
+  @media (max-width: 760px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  footer { margin-top: 26px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🧠 Brain Tumor Detection from MRI</h1>
+  <p class="sub">Upload a brain MRI slice and a CNN trained on the BRISC 2025 dataset predicts one of 4 classes:
+    <b>Glioma</b>, <b>Meningioma</b>, <b>Pituitary</b> or <b>No Tumor</b>.
+    The model runs entirely in your browser, so your image is never uploaded anywhere.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1 · MRI image</h2>
+      <label id="drop" for="file"><div class="hint">Click to choose an MRI image<br>or drag &amp; drop it here</div></label>
+      <input id="file" type="file" accept="image/*">
+      <div class="samples" id="samples"></div>
+    </div>
+    <div class="card" id="result">
+      <h2>2 · Prediction</h2>
+      <div class="status" id="status">Loading model…</div>
+      <div id="out" style="display:none">
+        <div class="top" id="topLabel"></div>
+        <div class="conf" id="topConf"></div>
+        <div id="bars"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b>97.3%</b><span>Test accuracy</span></div>
+    <div class="stat"><b>0.971</b><span>F1-score (macro)</span></div>
+    <div class="stat"><b>0.998</b><span>ROC-AUC</span></div>
+    <div class="stat"><b>79.7%</b><span>Baseline accuracy</span></div>
+  </div>
+
+  <footer>
+    AMIT AI &amp; Data Science Diploma: graduation project by Yahia El Gayar ·
+    <a href="https://github.com/Yahiaelgayarrr/brain-tumor-detection-AMIT-DIPLOMA" target="_blank" rel="noopener">Code &amp; notebook on GitHub</a> ·
+    Dataset: <a href="https://arxiv.org/abs/2506.14318" target="_blank" rel="noopener">BRISC 2025</a><br>
+    ⚠️ For learning purposes only. This is not a medical diagnosis tool.
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js"></script>
+<script>
+const REPO = "https://raw.githubusercontent.com/Yahiaelgayarrr/brain-tumor-detection-AMIT-DIPLOMA/main/";
+const MODEL_URL = REPO + "models/brain_tumor_cnn.onnx";
+const CLASSES = ["glioma", "meningioma", "no_tumor", "pituitary"];
+const NICE = { glioma: "Glioma", meningioma: "Meningioma", no_tumor: "No Tumor", pituitary: "Pituitary" };
+const SIZE = 128;
+
+// Same preprocessing as the notebook (PIL): RGB -> grayscale "L" -> bicubic resize to 128x128 -> scale to -1..1
+function toGray(rgba, w, h) {
+  const g = new Uint8ClampedArray(w * h);
+  for (let i = 0, j = 0; j < w * h; i += 4, j++) {
+    g[j] = (rgba[i] * 19595 + rgba[i + 1] * 38470 + rgba[i + 2] * 7471 + 0x8000) >> 16;
+  }
+  return g;
+}
+
+function bicubic(x) {
+  const a = -0.5;
+  x = Math.abs(x);
+  if (x < 1) return ((a + 2) * x - (a + 3)) * x * x + 1;
+  if (x < 2) return (((x - 5) * x + 8) * x - 4) * a;
+  return 0;
+}
+
+function coeffs(inSize, outSize) {
+  const scale = inSize / outSize;
+  const fscale = Math.max(scale, 1);
+  const support = 2 * fscale;
+  const out = [];
+  for (let xx = 0; xx < outSize; xx++) {
+    const center = (xx + 0.5) * scale;
+    const xmin = Math.max(Math.trunc(center - support + 0.5), 0);
+    const xmax = Math.min(Math.trunc(center + support + 0.5), inSize);
+    const k = [];
+    let ww = 0;
+    for (let x = xmin; x < xmax; x++) {
+      const w = bicubic((x - center + 0.5) / fscale);
+      k.push(w);
+      ww += w;
+    }
+    out.push({ xmin, k: k.map((w) => (ww ? w / ww : 0)) });
+  }
+  return out;
+}
+
+function resizeGray(src, w, h, ow, oh) {
+  const cx = coeffs(w, ow), cy = coeffs(h, oh);
+  const tmp = new Uint8ClampedArray(ow * h);
+  for (let y = 0; y < h; y++)
+    for (let xx = 0; xx < ow; xx++) {
+      const { xmin, k } = cx[xx];
+      let s = 0;
+      for (let i = 0; i < k.length; i++) s += src[y * w + xmin + i] * k[i];
+      tmp[y * ow + xx] = Math.round(s);
+    }
+  const out = new Uint8ClampedArray(ow * oh);
+  for (let yy = 0; yy < oh; yy++) {
+    const { xmin, k } = cy[yy];
+    for (let x = 0; x < ow; x++) {
+      let s = 0;
+      for (let i = 0; i < k.length; i++) s += tmp[(xmin + i) * ow + x] * k[i];
+      out[yy * ow + x] = Math.round(s);
+    }
+  }
+  return out;
+}
+
+ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
+ort.env.wasm.numThreads = 1;
+
+let session = null;
+const statusEl = document.getElementById("status");
+const outEl = document.getElementById("out");
+const drop = document.getElementById("drop");
+
+(async () => {
+  try {
+    session = await ort.InferenceSession.create(MODEL_URL, { executionProviders: ["wasm"] });
+    statusEl.textContent = "Model ready. Choose an MRI image or click one of the samples.";
+  } catch (e) {
+    statusEl.textContent = "Could not load the model: " + e.message;
+  }
+})();
+
+function softmax(a) {
+  const m = Math.max(...a), e = a.map((v) => Math.exp(v - m)), s = e.reduce((x, y) => x + y, 0);
+  return e.map((v) => v / s);
+}
+
+async function predict(img) {
+  drop.innerHTML = "";
+  drop.appendChild(img);
+  if (!session) { statusEl.textContent = "Model is still loading… try again in a second."; return; }
+  const w = img.naturalWidth, h = img.naturalHeight;
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const ctx = c.getContext("2d");
+  ctx.drawImage(img, 0, 0);
+  const gray = resizeGray(toGray(ctx.getImageData(0, 0, w, h).data, w, h), w, h, SIZE, SIZE);
+  const input = new Float32Array(SIZE * SIZE);
+  for (let i = 0; i < input.length; i++) input[i] = (gray[i] / 255 - 0.5) / 0.5;
+  const res = await session.run({ input: new ort.Tensor("float32", input, [1, 1, SIZE, SIZE]) });
+  const probs = softmax(Array.from(res.logits.data));
+  const best = probs.indexOf(Math.max(...probs));
+
+  statusEl.style.display = "none";
+  outEl.style.display = "block";
+  document.getElementById("topLabel").textContent = NICE[CLASSES[best]];
+  document.getElementById("topConf").textContent = `Confidence: ${(probs[best] * 100).toFixed(1)}%`;
+  const bars = document.getElementById("bars");
+  bars.innerHTML = "";
+  CLASSES.map((c, i) => [c, probs[i], i]).sort((a, b) => b[1] - a[1]).forEach(([c, p, i]) => {
+    const row = document.createElement("div");
+    row.className = "row" + (i === best ? " best" : "");
+    row.innerHTML = `<div class="lbl"><span>${NICE[c]}</span><span>${(p * 100).toFixed(1)}%</span></div><div class="bar"><div></div></div>`;
+    bars.appendChild(row);
+    requestAnimationFrame(() => (row.querySelector(".bar > div").style.width = (p * 100).toFixed(1) + "%"));
+  });
+}
+
+function loadFromSrc(src) {
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => predict(img);
+  img.onerror = () => { statusEl.style.display = "block"; statusEl.textContent = "Could not read that image."; };
+  img.src = src;
+}
+
+function loadFile(file) {
+  if (!file || !file.type.startsWith("image/")) return;
+  const r = new FileReader();
+  r.onload = () => loadFromSrc(r.result);
+  r.readAsDataURL(file);
+}
+
+document.getElementById("file").addEventListener("change", (e) => loadFile(e.target.files[0]));
+["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => loadFile(e.dataTransfer.files[0]));
+
+const samplesEl = document.getElementById("samples");
+CLASSES.forEach((c) => {
+  const b = document.createElement("button");
+  const src = REPO + "samples/" + c + ".jpg";
+  b.innerHTML = `<img src="${src}" alt="${NICE[c]} sample" crossorigin="anonymous">Sample: ${NICE[c]}`;
+  b.onclick = () => loadFromSrc(src);
+  samplesEl.appendChild(b);
+});
+</script>
+</body>
+</html>

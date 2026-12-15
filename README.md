@@ -4,6 +4,10 @@
 
 A Convolutional Neural Network (CNN), built from scratch in PyTorch, that classifies brain MRI scans into **4 classes**: **glioma**, **meningioma**, **pituitary tumor** and **no tumor**.
 
+### 🚀 Live demo: [huggingface.co/spaces/yahiaelgayarrr/brain-tumor-detection-AMIT](https://huggingface.co/spaces/yahiaelgayarrr/brain-tumor-detection-AMIT)
+
+Upload an MRI image (or click a sample) and get the prediction. The model runs in your browser (ONNX Runtime Web), so no image is uploaded to a server.
+
 | Metric (test set, 995 images) | Baseline (Logistic Regression) | **Final model (CNN)** |
 |---|---|---|
 | Accuracy | 79.7% | **97.3%** |
@@ -56,8 +60,11 @@ Global Average Pooling → Dropout(0.5) → Dense(128) → ReLU → Dropout(0.3)
 
 ```
 ├── brain_tumor_detection.ipynb   # full notebook: cleaning, EDA, training, evaluation
-├── app.py                        # Gradio web app (upload an MRI → prediction)
-├── models/brain_tumor_cnn.pth    # trained model weights
+├── app.py                        # Gradio web app to run locally (upload an MRI → prediction)
+├── web/index.html                # browser version of the app (deployed on Hugging Face Spaces)
+├── models/brain_tumor_cnn.pth    # trained model weights (PyTorch)
+├── models/brain_tumor_cnn.onnx   # same model exported to ONNX (used by the web demo)
+├── samples/                      # one test image per class, used as demo samples
 ├── requirements.txt
 └── data/                         # dataset (not in the repo, download from Kaggle)
 ```

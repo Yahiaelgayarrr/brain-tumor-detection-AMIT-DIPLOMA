@@ -6,6 +6,7 @@ predicts one of 4 classes: glioma, meningioma, no_tumor, pituitary.
 Run locally:   .venv\\Scripts\\python.exe app.py
 """
 import os
+import urllib.request
 
 import gradio as gr
 import numpy as np
@@ -16,6 +17,13 @@ from PIL import Image
 CLASS_NAMES = ["glioma", "meningioma", "no_tumor", "pituitary"]
 IMG_SIZE = 128
 MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "brain_tumor_cnn.pth")
+MODEL_URL = ("https://github.com/Yahiaelgayarrr/brain-tumor-detection-AMIT-DIPLOMA"
+             "/raw/main/models/brain_tumor_cnn.pth")
+
+# if the trained model is not next to this file (e.g. on Hugging Face Spaces), download it from GitHub
+if not os.path.exists(MODEL_PATH):
+    os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
+    urllib.request.urlretrieve(MODEL_URL, MODEL_PATH)
 
 
 # same model structure as in the notebook
